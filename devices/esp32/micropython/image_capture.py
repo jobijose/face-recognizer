@@ -3,6 +3,12 @@ import urequests
 import time
 from config import WIFI_SSID, WIFI_PASSWORD, API_URL, CAPTURE_INTERVAL
 
+try:
+    # Optional: required when the server runs with API_KEY set.
+    from config import API_KEY
+except ImportError:
+    API_KEY = ""
+
 
 def init_camera():
     camera.init(0, format=camera.JPEG, framesize=camera.FRAME_VGA)
@@ -20,6 +26,8 @@ def send_frame(img_bytes):
         "Content-Type": "multipart/form-data; boundary=" + boundary,
         "Content-Length": str(len(body)),
     }
+    if API_KEY:
+        headers["X-API-Key"] = API_KEY
     response = urequests.post(API_URL, data=body, headers=headers)
     print(f"Response: {response.text}")
     response.close()

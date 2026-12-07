@@ -14,11 +14,15 @@ Captures JPEG frames using an ESP32-CAM and sends them to a remote HTTP API.
    WIFI_SSID = "your_wifi_ssid"
    WIFI_PASSWORD = "your_wifi_password"
    API_URL = "http://<server-ip>:9090/devices/images"
-   CAPTURE_INTERVAL = 5  
+   CAPTURE_INTERVAL = 5
+   API_KEY = ""  # optional, needed when the server sets API_KEY
    ```
 
-2. Upload both files to the ESP32:
+   `config.py` holds secrets and is git-ignored; `boot.py` reads the WiFi credentials from it too.
+
+2. Upload the files to the ESP32:
    ```bash
+   mpremote connect /dev/ttyUSB0 cp boot.py :boot.py
    mpremote connect /dev/ttyUSB0 cp config.py :config.py
    mpremote connect /dev/ttyUSB0 cp image_capture.py :image_capture.py
    ```

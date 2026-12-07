@@ -1,5 +1,6 @@
 import glob
 import os
+import threading
 
 import dlib
 import cv2 as cv2
@@ -30,14 +31,20 @@ frame = np.zeros((240, 320, 3), np.uint8)
 last_time = datetime.min
 last_state = OFF
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
+# Guards last_time/last_state and the dlib models, which are shared between the
+# MQTT thread and the API worker threads.
+_state_lock = threading.RLock()
+# Anyone able to publish to the topic controls the payload; keep logs bounded.
+MAX_LOGGED_PAYLOAD = 64
 
 def on_message(client, userdata, msg):
-    received_data = msg.payload.decode("utf-8")
-    logger.info(f"Message recieved in {msg.topic} with message {received_data}")
+    received_data = msg.payload[:MAX_LOGGED_PAYLOAD].decode("utf-8", errors="replace")
+    logger.info("Message recieved in %r with message %r", msg.topic, received_data)
     global last_time, last_state
-    last_state = received_data = ON if received_data == "ON" else OFF
-    if last_state == ON:
-        last_time = datetime.now()
+    with _state_lock:
+        last_state = ON if msg.payload == ON.encode() else OFF
+        if last_state == ON:
+            last_time = datetime.now()
 
 
 def start_mqtt():
@@ -78,26 +85,36 @@ def use_cv2(frame) :
     faces = detect_bounding_box(video_frame)  # apply the function we created to the video frame
 
 def recognizer(live_image):
+    with _state_lock:
+        return _recognize(live_image)
+
+
+def _recognize(live_image):
     live_img_detect = detector(live_image, 1)
     print("No of face detected: " + str(len(live_img_detect)))
-    face_descriptor = np.empty(1)
+    if len(live_img_detect) == 0:
+        check_and_publish(OFF)
+        return None
+
+    compared = False
     for k, d in enumerate(live_img_detect):
         live_shape = sp(live_image, d)
         live_aligned_face = dlib.get_face_chip(live_image, live_shape)
-        face_descriptor = face_rec_model.compute_face_descriptor(live_aligned_face)
-        face_descriptor = np.array(face_descriptor)
+        face_descriptor = np.array(face_rec_model.compute_face_descriptor(live_aligned_face))
+        # Compare against every enrolled face, not only the first one.
         for arr in img_representation:
+            compared = True
             dist = find_euclidean_distance(arr, face_descriptor)
             logger.debug("distance = {}".format(dist))
-            if(dist < 0.6):
+            if dist < 0.6:
                 check_and_publish(ON)
                 return "success"
-            else:
-                check_and_publish(OFF)
-                return "face not recognized"
 
-    if len(live_img_detect) == 0:
-        check_and_publish(OFF)
+    if not compared:
+        # No enrolled faces to compare against: keep the previous response.
+        return None
+    check_and_publish(OFF)
+    return "face not recognized"
 
 def initialize_data_set():
     for f in glob.glob(os.path.join(faces_folder_path, "*.jpg")):
@@ -121,6 +138,11 @@ def find_euclidean_distance(source, test):
     return ed
 
 def check_and_publish(message):
+    with _state_lock:
+        _check_and_publish(message)
+
+
+def _check_and_publish(message):
     global last_time, last_state
     past_time = datetime.now() - timedelta(hours=1)
     logger.debug(f"Past time: {past_time} and last time: {last_time}")

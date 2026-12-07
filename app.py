@@ -1,3 +1,4 @@
+import logging
 import os
 import secrets
 from pathlib import Path
@@ -10,6 +11,7 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Uplo
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 import cv2
 import numpy as np
 
@@ -26,6 +28,13 @@ ALLOWED_ORIGINS = [
 # When set, clients must send this value in the X-API-Key header to upload images.
 API_KEY = os.getenv("API_KEY", "")
 
+logger = logging.getLogger(__name__)
+if not API_KEY:
+    logger.warning(
+        "API_KEY is not set: /devices/images accepts uploads from anyone who can reach this "
+        "server. Set API_KEY to require an X-API-Key header."
+    )
+
 app = FastAPI(title="Face Recognizer API")
 
 app.add_middleware(
@@ -41,6 +50,15 @@ if static_path.exists():
     app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
 
 initialize_data_set()  # Initialize the dataset upon startup
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
 
 
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
@@ -71,7 +89,9 @@ async def recognize_image(image: UploadFile = File(...)):
     if frame is None or frame.size == 0:
         raise HTTPException(status_code=400, detail="Invalid image content provided.")
 
-    result = recognizer(frame)
+    # Recognition is CPU bound; run it off the event loop so one slow request
+    # cannot stall every other client.
+    result = await run_in_threadpool(recognizer, frame)
     return JSONResponse(content={"status": result})
 
 

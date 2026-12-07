@@ -64,3 +64,7 @@ All settings are read from environment variables; keep secrets out of source con
 | `MQTT_BROKER` / `MQTT_PORT` | `localhost` / `1883` | MQTT broker address. |
 | `MQTT_USERNAME` / `MQTT_PASSWORD` | _(unset)_ | MQTT credentials. |
 | `MQTT_TLS` | `false` | Set to `true` to connect to the broker over TLS. |
+
+The live capture web app (`live-face-capture`) can be pointed at the API at build time with
+`REACT_APP_API_ENDPOINT` and, when the API uses `API_KEY`, `REACT_APP_API_KEY`. A key built into
+a browser bundle is readable by anyone who can load the page, so only do this on a trusted network.
