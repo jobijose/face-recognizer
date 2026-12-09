@@ -1,0 +1,12 @@
+# Keep VCS data, secrets and unrelated sub-projects out of the API image.
+.git
+.gitignore
+.dockerignore
+.env
+.idea
+.DS_Store
+**/__pycache__
+**/*.pyc
+devices/
+live-face-capture/
+proxy/

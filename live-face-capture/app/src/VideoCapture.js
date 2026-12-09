@@ -1,7 +1,10 @@
 import React, { useRef, useEffect } from "react";
 
-// API endpoint from Docker ENV
-const API_ENDPOINT = "https://localhost:8080/upload";
+// API endpoint, overridable at build time with REACT_APP_API_ENDPOINT.
+const API_ENDPOINT = process.env.REACT_APP_API_ENDPOINT || "https://localhost:8080/upload";
+// Optional key for an API started with API_KEY. Anything baked into a browser
+// bundle is visible to its users, so only use this on a trusted network.
+const API_KEY = process.env.REACT_APP_API_KEY || "";
 
 const VideoCapture = () => {
   const videoRef = useRef(null);
@@ -9,8 +12,11 @@ const VideoCapture = () => {
 
   useEffect(() => {
     startCamera();
-    captureFrames();
-    return () => stopCamera();
+    const intervalId = captureFrames();
+    return () => {
+      clearInterval(intervalId);
+      stopCamera();
+    };
   }, []);
 
   const startCamera = async () => {
@@ -34,8 +40,11 @@ const VideoCapture = () => {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
 
-    setInterval(() => {
+    return setInterval(() => {
       var video = videoRef.current;
+      if (!video || !video.videoWidth || !video.videoHeight) {
+        return;
+      }
       const isPortrait = video.videoHeight > video.videoWidth;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
@@ -49,6 +58,9 @@ const VideoCapture = () => {
       }
 
       canvas.toBlob(async (blob) => {
+        if (!blob) {
+          return;
+        }
         const formData = new FormData();
         formData.append("image", blob, "frame.jpg");
 
@@ -57,7 +69,8 @@ const VideoCapture = () => {
             method: "POST", 
             body: formData, 
             headers: {
-              "Accept": "application/json", 
+              "Accept": "application/json",
+              ...(API_KEY ? { "X-API-Key": API_KEY } : {}),
             }
           });
         } catch (error) {

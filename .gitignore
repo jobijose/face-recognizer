@@ -6,3 +6,9 @@ model/
 proxy/ssl/
 resources/ssl/
 **/.pio/
+__pycache__/
+*.pyc
+.env
+devices/esp32/micropython/config.py
+devices/esp32/cpp/include/config.h
+devices/esp32/cpp/src/config.h

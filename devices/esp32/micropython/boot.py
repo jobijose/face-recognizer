@@ -1,11 +1,8 @@
 import network
 import time
 
-# Config
-WIFI_SSID = "YOUR_WIFI_S"
-WIFI_PASSWORD = "another_password"
-API_URL = "http://localhost:9090/devices/images"
-CAPTURE_INTERVAL = 5
+# Credentials live in config.py (git-ignored) so they are never committed.
+from config import WIFI_SSID, WIFI_PASSWORD
 
 def connect_wifi():
     

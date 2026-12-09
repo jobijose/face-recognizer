@@ -15,6 +15,7 @@ Captures a JPEG photo every 5 seconds and POSTs it to a REST API.
 export WIFI_SSID="your_ssid"
 export WIFI_PASSWORD="your_password"
 export API_ENDPOINT="http://host:port/path"
+export API_KEY="your_api_key"   # optional, needed when the server sets API_KEY
 ```
 
 **2. Flash:**

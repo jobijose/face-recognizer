@@ -15,6 +15,8 @@ ENV PROXY_PASS=$PROXY_PASS
 RUN mkdir -p /etc/nginx/ssl
 COPY ./ssl/client.key /etc/nginx/ssl/client.key
 COPY ./ssl/client.crt /etc/nginx/ssl/client.crt
+# The private key must only be readable by the nginx master process (root).
+RUN chmod 600 /etc/nginx/ssl/client.key
 
 # Copy the Nginx template
 COPY nginx.template /etc/nginx/nginx.template

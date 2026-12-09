@@ -5,6 +5,11 @@
 
 #define CAPTURE_INTERVAL_MS 2000
 
+// Optional shared key sent as X-API-Key; required when the API runs with API_KEY.
+#ifndef API_KEY
+#define API_KEY ""
+#endif
+
 // ---- Camera pins (XIAO ESP32-S3 Sense) ----
 #define PWDN_GPIO_NUM  -1
 #define RESET_GPIO_NUM -1
@@ -87,6 +92,9 @@ void captureAndSend() {
     HTTPClient http;
     http.begin(API_ENDPOINT);
     http.addHeader("Content-Type", contentType);
+    if (strlen(API_KEY) > 0) {
+        http.addHeader("X-API-Key", API_KEY);
+    }
     int code = http.POST(body, totalLen);
     Serial.printf("HTTP %d\n", code);
     http.end();
